@@ -1,0 +1,11 @@
+# .NET build output
+bin/
+obj/
+
+# User/IDE files
+*.user
+.vs/
+.idea/
+
+# NuGet
+*.nupkg
