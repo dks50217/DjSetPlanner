@@ -1,5 +1,7 @@
 # DJ Set 編排器
 
+線上版：<https://dks50217.com/DjSetPlanner/>
+
 從一個曲庫裡，挑出一段有序、不重複的歌單，同時顧三件會互相打架的事：
 
 - **嗨度 (hype)** — 能量往上堆疊有 momentum 加成，大掉能量會冷場
@@ -30,7 +32,7 @@ dotnet run --project src/DjSetPlanner.Web    # 開終端機印出的網址（通
 
 ## 網頁版能做什麼
 
-`src/DjSetPlanner.Web` 是 Blazor WebAssembly 前端，演算法原封搬進瀏覽器跑：
+`src/DjSetPlanner.Web` 是 Blazor WebAssembly 前端，演算法原封搬進瀏覽器跑（直接開 <https://dks50217.com/DjSetPlanner/> 就能玩，不用裝東西）：
 
 - 三種方式建曲庫：載入內建範例、匯入 CSV、或直接在表格裡填（曲風和 Key 是下拉選單，Key 就是 Camelot 1A–12B，不用手打），也能下載範例 CSV 改了再匯回。
 - 按下編排會即時看它一層一層排：每條「部分歌單」是一個點（位置＝嗨度／流暢度、顏色＝高峰），一步接一首、點雲往右上長，被比下去的點當場剪掉，最後 Pareto 前緣亮白圈。
