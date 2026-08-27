@@ -84,7 +84,7 @@ header.hero { margin-bottom: 2rem; }
 .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
 
 /* ---- track table ---- */
-.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.tbl { width: 100%; min-width: 560px; border-collapse: collapse; font-size: .9rem; }
 .tbl th {
     text-align: left; color: var(--muted); font-weight: 600; font-size: .78rem;
     text-transform: uppercase; letter-spacing: .04em; padding: 0 .5rem .5rem;
@@ -231,7 +231,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #blazor-error-ui a { color: var(--c2); }
 
 @media (max-width: 640px) {
-    .col-genre { display: none; }
     .step { grid-template-columns: 1.6rem 1fr; }
     .step .meta { grid-column: 1 / -1; justify-content: flex-start; }
 }

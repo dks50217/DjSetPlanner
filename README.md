@@ -45,8 +45,8 @@ dotnet run --project src/DjSetPlanner.Web    # 開終端機印出的網址（通
 ```csv
 # Name,Genre,Key,Bpm,Energy
 Armin van Buuren - In and Out of Love,Trance,8A,132,5
-Paul van Dyk - For an Angel,Trance,8B,134,6
-Ferry Corsten - Punk,Trance,1A,140,9
+Paul van Dyk - For an Angel,Trance,9B,138,6
+Ferry Corsten - Punk,Trance,8A,135,9
 ```
 
 - `Key` 是 [Camelot](https://mixedinkey.com/harmonic-mixing-guide/) 記法：`1A`~`12B`

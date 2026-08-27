@@ -1,22 +1,22 @@
 // 曲庫來源：合成 demo 資料 / CSV 檔
 static class Library
 {
-    // ponytail: 真實歌名，但 Camelot key / BPM / energy 是「大概值」，不是實測。
-    //           要精確的請用 Mixed In Key／Spotify Audio Features，或餵自己的 CSV。
+    // ponytail: 真實歌名，key/BPM 部分照線上資料庫盡力訂正，仍是估計級（版本一多值就會變）；
+    //           energy 純主觀。要精確的請用 Mixed In Key／Spotify Audio Features，或餵自己的 CSV。
     public static List<Track> Synthetic() => new()
     {
         new("Armin van Buuren - In and Out of Love", "Trance", "8A",  132, 5),
-        new("Paul van Dyk - For an Angel",           "Trance", "8B",  134, 6),
+        new("Paul van Dyk - For an Angel",           "Trance", "9B",  138, 6),
         new("Giuseppe Ottaviani - Linking People",   "Trance", "9A",  138, 7),
         new("Ferry Corsten - Beautiful",             "Trance", "9B",  136, 6),
         new("Tiësto - Traffic",                      "Trance", "10A", 138, 7),
         new("Aly & Fila - Eye of Horus",             "Trance", "11A", 138, 8),
         new("Armin van Buuren - Communication",      "Trance", "11B", 137, 8),
         new("Giuseppe Ottaviani - Angel",            "Trance", "12A", 138, 7),
-        new("Aly & Fila - Rosaires",                 "Trance", "10B", 140, 8),
-        new("Tiësto - Adagio for Strings",           "Trance", "12B", 138, 9),
-        new("Ferry Corsten - Punk",                  "Trance", "1A",  140, 9),
-        new("Paul van Dyk - Nothing But You",        "Trance", "8A",  136, 6),
+        new("Aly & Fila - Rosaires",                 "Trance", "6A",  140, 8),
+        new("Tiësto - Adagio for Strings",           "Trance", "3A",  140, 9),
+        new("Ferry Corsten - Punk",                  "Trance", "8A",  135, 9),
+        new("Paul van Dyk - Nothing But You",        "Trance", "4B",  139, 6),
     };
 
     // CSV 欄位: Name,Genre,Key,Bpm,Energy （有無標題列都吃；# 開頭當註解）
