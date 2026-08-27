@@ -1,17 +1,27 @@
 // 分層 DP + 每狀態 Pareto 標籤集（label-setting）——專案核心演算法
 static class Planner
 {
+    // 薄殼：把逐層過程跑完，最後一張快照帶著 Pareto 前緣。
     public static (List<Sol> front, int maxLabelSet) Solve(List<Track> pool, int setLen)
+    {
+        StepSnap last = null!;
+        foreach (var s in SolveSteps(pool, setLen)) last = s;
+        return (last.Front!, last.MaxLabelSet);
+    }
+
+    // 分層 DP，每長一層 yield 一張快照（點雲＝該層所有部分歌單的 (嗨度,流暢度,高峰)）。
+    // 前端一層一層拉、之間讓瀏覽器重繪，就是「即時看它排」。console 一次拉完，行為同舊 Solve。
+    public static IEnumerable<StepSnap> SolveSteps(List<Track> pool, int setLen)
     {
         int n = pool.Count;
         // 狀態 = (已用曲 bitmask, 上一首)；每個狀態存一組互不支配的標籤
         var states = new Dictionary<(int mask, int last), List<Label>>();
-        var startKey = (0, -1);
-        states[startKey] = new() { new Label { Hype = 0, Smooth = 0, Peak = 0, Parent = null, Track = -1 } };
+        states[(0, -1)] = new() { new Label { Hype = 0, Smooth = 0, Peak = 0, Parent = null, Track = -1 } };
 
         int maxLabelSet = 1;
         for (int step = 0; step < setLen; step++)
         {
+            int gen = 0; // 這層展開幾條（含隨後被剪掉的）
             foreach (var (key, labels) in states.Where(kv => BitCount(kv.Key.mask) == step).ToList())
                 foreach (var lab in labels)
                     for (int j = 0; j < n; j++)
@@ -30,33 +40,44 @@ static class Planner
                             Smooth = lab.Smooth + dSmooth,
                             Peak = Math.Max(lab.Peak, pool[j].Energy),
                             Parent = lab, Track = j };
+                        gen++;
                         var ck = (key.mask | (1 << j), j);
                         if (!states.TryGetValue(ck, out var set)) states[ck] = set = new();
                         if (InsertNonDominated(set, child)) maxLabelSet = Math.Max(maxLabelSet, set.Count);
                     }
-        }
 
-        // 收集所有「已放滿 setLen 首」狀態的標籤 → 全域 Pareto 過濾
-        var terminal = new List<Label>();
-        foreach (var (key, labels) in states)
-            if (BitCount(key.mask) == setLen) terminal.AddRange(labels);
+            int layer = step + 1;
+            var pts = new List<(double H, double S, int P)>();
+            int kept = 0;
+            foreach (var (key, labs) in states)
+                if (BitCount(key.mask) == layer)
+                    foreach (var l in labs) { kept++; if (pts.Count < 500) pts.Add((l.Hype, l.Smooth, l.Peak)); }
 
-        var front = new List<Sol>();
-        foreach (var a in terminal)
-        {
-            if (terminal.Any(b => Dominates(b, a))) continue;
-            var sol = new Sol(a.Hype, a.Smooth, a.Peak, Reconstruct(a));
-            if (!front.Any(f => Same(f, a))) front.Add(sol);
+            if (layer < setLen)
+                yield return new StepSnap(layer, gen, kept, pts);
+            else
+            {
+                // 放滿了：全域 Pareto 過濾出前緣，附在最後一張快照
+                var terminal = new List<Label>();
+                foreach (var (key, labels) in states)
+                    if (BitCount(key.mask) == setLen) terminal.AddRange(labels);
+                var front = new List<Sol>();
+                foreach (var a in terminal)
+                {
+                    if (terminal.Any(b => Dominates(b, a))) continue;
+                    if (!front.Any(f => Same(f, a))) front.Add(new Sol(a.Hype, a.Smooth, a.Peak, Reconstruct(a)));
+                }
+                yield return new StepSnap(layer, gen, kept, pts, front, maxLabelSet);
+            }
         }
-        return (front, maxLabelSet);
+    }
 
-        static List<int> Reconstruct(Label l)
-        {
-            var acts = new List<int>();
-            for (var p = l; p != null && p.Track >= 0; p = p.Parent) acts.Add(p.Track);
-            acts.Reverse();
-            return acts;
-        }
+    static List<int> Reconstruct(Label l)
+    {
+        var acts = new List<int>();
+        for (var p = l; p != null && p.Track >= 0; p = p.Parent) acts.Add(p.Track);
+        acts.Reverse();
+        return acts;
     }
 
     // 把新標籤插進非支配集：被支配就丟掉；支配到別人就把別人移除

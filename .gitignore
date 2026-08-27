@@ -1,6 +1,8 @@
 # .NET build output
 bin/
 obj/
+publish/
+dist/
 
 # User/IDE files
 *.user

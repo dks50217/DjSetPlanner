@@ -7,6 +7,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DjSetPlanner", "src\DjSetPlanner\DjSetPlanner.csproj", "{7200494D-8FAB-4D06-9381-B3F71C8E0917}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DjSetPlanner.Web", "src\DjSetPlanner.Web\DjSetPlanner.Web.csproj", "{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,11 +31,24 @@ Global
 		{7200494D-8FAB-4D06-9381-B3F71C8E0917}.Release|x64.Build.0 = Release|Any CPU
 		{7200494D-8FAB-4D06-9381-B3F71C8E0917}.Release|x86.ActiveCfg = Release|Any CPU
 		{7200494D-8FAB-4D06-9381-B3F71C8E0917}.Release|x86.Build.0 = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|x64.Build.0 = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Debug|x86.Build.0 = Debug|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|Any CPU.Build.0 = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|x64.ActiveCfg = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|x64.Build.0 = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|x86.ActiveCfg = Release|Any CPU
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{7200494D-8FAB-4D06-9381-B3F71C8E0917} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{36402DC5-B57D-4C3A-9EE5-F2B5CBC01F32} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

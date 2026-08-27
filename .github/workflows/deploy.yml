@@ -1,0 +1,49 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        run: dotnet publish src/DjSetPlanner.Web/DjSetPlanner.Web.csproj -c Release -o dist
+
+      - name: Fix base href + SPA fallback + .nojekyll
+        run: |
+          # 掛在 dks50217.com/DjSetPlanner/ 子路徑，base href 要跟著改
+          sed -i 's#<base href="/" />#<base href="/DjSetPlanner/" />#' dist/wwwroot/index.html
+          cp dist/wwwroot/index.html dist/wwwroot/404.html   # 深連結 fallback
+          touch dist/wwwroot/.nojekyll                        # 別讓 Jekyll 吃掉 _framework
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

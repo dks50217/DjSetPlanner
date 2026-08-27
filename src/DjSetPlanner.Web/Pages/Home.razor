@@ -1,0 +1,435 @@
+@page "/"
+@using System.Text
+
+<div class="wrap">
+
+    <header class="hero">
+        <h1>DJ Set 編排器</h1>
+        <p>從你的曲庫排一段不重複的歌單。嗨、順、高峰這三件事會互相打架，程式不幫你硬湊成一個分數，而是一次給你好幾套各有所長的排法，偏哪邊你自己決定。</p>
+        <div class="goals">
+            <span class="goal-chip"><b>嗨度</b> 能量堆疊有加成</span>
+            <span class="goal-chip"><b>流暢度</b> 調性與 BPM 接得順</span>
+            <span class="goal-chip"><b>高峰</b> 全場最高能量</span>
+        </div>
+    </header>
+
+    <!-- 1. 曲庫 -->
+    <section class="card">
+        <h2><span class="n">1</span> 曲庫</h2>
+
+        <div class="toolbar">
+            <button @onclick="LoadDemo">🎧 載入範例曲庫</button>
+            <label class="filebtn">
+                📄 匯入 CSV
+                <InputFile OnChange="ImportCsv" accept=".csv,text/csv" />
+            </label>
+            <a class="filebtn" href="sample.csv" download="dj-pool-sample.csv">⬇ 下載範例 CSV</a>
+            <button @onclick="ClearRows">🗑 清空</button>
+            <span class="hint" style="margin:0;">共 @ValidRows() 首可用</span>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th class="col-name">歌名</th>
+                        <th class="col-genre">曲風</th>
+                        <th class="col-key">Key</th>
+                        <th class="col-bpm">BPM</th>
+                        <th class="col-energy">能量 1–10</th>
+                        <th class="col-x"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        <tr @key="r">
+                            <td><input placeholder="歌名" @bind="r.Name" @bind:event="oninput" /></td>
+                            <td>
+                                <select @bind="r.Genre">
+                                    @foreach (var g in Genres) { <option value="@g">@g</option> }
+                                </select>
+                            </td>
+                            <td>
+                                <select @bind="r.Key">
+                                    @foreach (var k in Keys) { <option value="@k">@k</option> }
+                                </select>
+                            </td>
+                            <td><input type="number" min="60" max="220" @bind="r.Bpm" /></td>
+                            <td><input type="number" min="1" max="10" @bind="r.Energy" /></td>
+                            <td><button class="rowdel" title="刪除" @onclick="() => rows.Remove(r)">✕</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="toolbar" style="margin-top:1rem;margin-bottom:0;">
+            <button @onclick="AddRow">＋ 新增一首</button>
+        </div>
+
+        <p class="hint">
+            <b>Key</b> 是 <a href="https://mixedinkey.com/harmonic-mixing-guide/" target="_blank" style="color:var(--c2)">Camelot</a> 記法。
+            CSV 欄位：<code>Name,Genre,Key,Bpm,Energy</code>（有無標題列都吃，<code>#</code> 開頭是註解，Energy 可留空＝預設 5）。
+            這三欄的正解是你的 DJ 分析軟體：<b>Mixed In Key</b> 匯出的 key/BPM/能量 1–10 剛好對上這裡；rekordbox/Serato 有 key+BPM。
+        </p>
+    </section>
+
+    <!-- 2. 編排 -->
+    <section class="card">
+        <h2><span class="n">2</span> 編排</h2>
+        <div class="runrow">
+            <div class="lenctl">
+                這段要放
+                <input type="number" min="2" max="10" @bind="setLen" />
+                首
+            </div>
+            <button class="btn-primary" @onclick="Run" disabled="@(running || searching)">
+                @(running ? "計算中…" : searching ? "排列中…" : "▶ 開始編排")
+            </button>
+        </div>
+        @if (error is not null)
+        {
+            <p class="err">⚠ @error</p>
+        }
+    </section>
+
+    <!-- 演算法搜尋過程：一長出 snaps 就顯示，不等最終結果，才看得到即時過程 -->
+    @if (snaps is { Count: > 0 })
+    {
+        var ss = snaps[Math.Clamp(searchStep, 1, snaps.Count) - 1];
+        <section class="card results">
+            <h2><span class="n">▶</span> 演算法搜尋過程</h2>
+            <p class="hint" style="margin-top:0">
+                每個點是一條「部分歌單」：位置＝目前的（嗨度, 流暢度）、顏色＝高峰。
+                一步接一首 → 點雲往右上長；被同狀態另一條「三項都不贏」的點被剪掉。
+            </p>
+
+            <div class="animctl">
+                <button class="btn-primary" @onclick="PlaySearch" disabled="@searching">
+                    @(searching ? "排列中…" : "▶ 重播搜尋")
+                </button>
+                <div class="searchbar"><div class="searchbar-fill" style="width:@(ss.Step * 100 / setLen)%"></div></div>
+                <span class="stepbadge">第 @ss.Step / @setLen 步</span>
+            </div>
+
+            <div class="animstats">
+                <span class="tag up">展開 @ss.Generated</span>
+                <span class="tag bad">剪掉 @(ss.Generated - ss.Kept)</span>
+                <span class="tag good">留 @ss.Kept</span>
+            </div>
+
+            <svg class="searchsvg" viewBox="0 0 340 220" preserveAspectRatio="xMidYMid meet" role="img">
+                <defs>
+                    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur stdDeviation="2.2" result="b" />
+                        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                    </filter>
+                </defs>
+                <line x1="@ML" y1="@(VH - MB)" x2="@(VW - MR)" y2="@(VH - MB)" class="axis" />
+                <line x1="@ML" y1="@MT" x2="@ML" y2="@(VH - MB)" class="axis" />
+                <g filter="url(#glow)" @key="ss.Step">
+                    @foreach (var (h, s, p) in ss.Points)
+                    {
+                        <circle cx="@MapX(h).ToString("F1")" cy="@MapY(s).ToString("F1")" r="2.6" fill="@PeakColor(p)" />
+                    }
+                </g>
+                @if (front is not null && ss.Step >= setLen)
+                {
+                    @foreach (var f in front)
+                    {
+                        <circle cx="@MapX(f.Hype).ToString("F1")" cy="@MapY(f.Smooth).ToString("F1")" r="5"
+                                fill="none" stroke="#fff" stroke-width="1.6" />
+                    }
+                }
+                <text x="@(VW - MR)" y="@(VH - 6)" text-anchor="end" class="axlbl">嗨度 →</text>
+                <text x="6" y="@(MT + 2)" class="axlbl">流暢度 ↑</text>
+            </svg>
+
+            <p class="hint" style="margin-bottom:0">@SearchCaption(ss)</p>
+        </section>
+    }
+
+    <!-- 3. 結果 -->
+    @if (front is not null)
+    {
+        <section class="card results">
+            <h2><span class="n">3</span> 結果</h2>
+
+            <span class="headline-tag">🔥 嗨度最高歌單</span>
+            <div class="timeline">
+                @for (int s = 0; s < headline!.Path.Count; s++)
+                {
+                    var t = pool[headline.Path[s]];
+                    var notes = StepNotes(s);
+                    <div class="step">
+                        <div class="idx">@(s + 1)</div>
+                        <div>
+                            <div class="title">@t.Name</div>
+                            <div class="sub">@t.Key · @t.Bpm bpm · E@t.Energy · @t.Genre</div>
+                        </div>
+                        <div class="meta">
+                            @foreach (var (cls, txt) in notes)
+                            {
+                                <span class="tag @cls">@txt</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="scoreline">
+                <div class="score hype"><b>@headline.Hype.ToString("F1")</b><span>嗨度</span></div>
+                <div class="score smooth"><b>@headline.Smooth.ToString("F1")</b><span>流暢度</span></div>
+                <div class="score peak"><b>@headline.Peak</b><span>高峰</span></div>
+            </div>
+        </section>
+
+        <section class="card results">
+            <h2><span class="n">▶</span> 能量走勢</h2>
+            <div class="animctl">
+                <button class="btn-primary" @onclick="PlayAnim" disabled="@playing">
+                    @(playing ? "播放中…" : "▶ 播放這套歌單")
+                </button>
+                <span class="stepbadge">@Math.Clamp(revealN, 1, headline!.Path.Count) / @headline.Path.Count 首</span>
+            </div>
+
+            <div class="ejourney">
+                @for (int s = 0; s < headline.Path.Count; s++)
+                {
+                    var t = pool[headline.Path[s]];
+                    <div class="ebar @(s < revealN ? "on" : "")">
+                        <div class="ebar-fill @TransClass(s)" style="height:@(t.Energy * 10)%">
+                            <span class="ev">@t.Energy</span>
+                        </div>
+                        <div class="ename" title="@t.Name">@(s + 1). @t.Name</div>
+                    </div>
+                }
+            </div>
+
+            <p class="hint" style="margin-bottom:0">@JourneyCaption()</p>
+        </section>
+
+        <section class="card results">
+            <h2><span class="n">✓</span> Pareto 前緣（@front.Count 個非支配歌單）</h2>
+            <div style="overflow-x:auto;">
+                <table class="pareto">
+                    <thead>
+                        <tr><th>嗨度</th><th>流暢度</th><th>高峰</th><th>歌單</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in front.OrderByDescending(f => f.Hype))
+                        {
+                            <tr>
+                                <td class="num" style="color:var(--c1)">@f.Hype.ToString("F1")</td>
+                                <td class="num" style="color:var(--c2)">@f.Smooth.ToString("F1")</td>
+                                <td class="num" style="color:var(--warn)">@f.Peak</td>
+                                <td class="path">@((MarkupString)PathHtml(f.Path))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="metanote">
+                沒有任何一個歌單三項全面勝過另一個 —— 差別在你想偏嗨、偏順、還是偏高峰。
+                每一步最多同時留了 @maxLabelSet 組分數（大於 1 表示程式真的在同一步保留了好幾種取捨，沒偷偷只挑一種）。
+            </p>
+        </section>
+    }
+
+    <footer class="hint" style="text-align:center;margin-top:2rem;">
+        這是拿演算法排歌的練習：適合「從幾十首挑幾首」，不是能帶上台的工具。
+    </footer>
+</div>
+
+@code {
+    // 可編輯的一列（Track 是不可變 record，這裡用可變殼給表單綁）
+    class Row
+    {
+        public string Name = "";
+        public string Genre = "House";
+        public string Key = "8A";
+        public int Bpm = 124;
+        public int Energy = 5;
+    }
+
+    static readonly string[] Genres =
+        { "House", "Tech House", "Prog House", "Deep House", "Techno", "Trance", "EDM", "Electro" };
+    static readonly string[] Keys =
+        Enumerable.Range(1, 12).SelectMany(n => new[] { $"{n}A", $"{n}B" }).ToArray();
+
+    List<Row> rows = new();
+    int setLen = 6;
+    bool running;
+    string? error;
+
+    List<Sol>? front;
+    Sol? headline;
+    int maxLabelSet;
+    List<Track> pool = new();
+
+    // ---- 演算法搜尋過程動畫 ----
+    List<StepSnap>? snaps;
+    int searchStep;
+    bool searching;
+    double bH0, bH1, bS0, bS1; // 目標空間座標範圍（跨所有步固定，才看得出點雲往右上長）
+    const double VW = 340, VH = 220, ML = 30, MR = 12, MT = 12, MB = 24;
+
+    double MapX(double h) => ML + (h - bH0) / (bH1 - bH0) * (VW - ML - MR);
+    double MapY(double s) => MT + (1 - (s - bS0) / (bS1 - bS0)) * (VH - MT - MB);
+    string PeakColor(int p) { double t = Math.Clamp((p - 1) / 9.0, 0, 1); return $"hsl({(int)(190 + t * 140)} 85% 62%)"; }
+
+    string SearchCaption(StepSnap s)
+    {
+        int pruned = s.Generated - s.Kept;
+        if (s.Step == 1) return $"第 1 步：每首歌都能當開頭，放進 {s.Kept} 條長度 1 的部分歌單。";
+        if (s.Step < setLen) return $"第 {s.Step} 步：每條後面接一首沒放過的 → 展開 {s.Generated} 條，其中 {pruned} 條被同狀態另一條「三項都不贏」剪掉，留 {s.Kept} 條。";
+        return $"第 {s.Step} 步：放滿 {setLen} 首。從所有完成歌單濾掉被三項全勝的，剩 {front?.Count ?? 0} 套互不支配 = Pareto 前緣（白圈）。";
+    }
+
+    async Task PlaySearch()
+    {
+        if (snaps is null || searching) return;
+        searching = true;
+        for (int i = 1; i <= snaps.Count; i++)
+        {
+            searchStep = i;
+            StateHasChanged();
+            await Task.Delay(650);
+        }
+        searching = false;
+    }
+
+    // ---- 能量走勢動畫：頭條歌單一首首長出來 ----
+    int revealN;
+    bool playing;
+
+    // 相鄰轉場品質 → 柱子顏色（青=順接 / 灰=尚可 / 紅=撞調）
+    string TransClass(int s)
+    {
+        if (s == 0) return "start";
+        double h = Scoring.Harmonic(pool[headline!.Path[s - 1]].Key, pool[headline.Path[s]].Key);
+        return h >= 0.8 ? "good" : h < 0 ? "bad" : "ok";
+    }
+
+    string JourneyCaption()
+    {
+        if (headline is null) return "";
+        int i = Math.Clamp(revealN, 1, headline.Path.Count) - 1;
+        var t = pool[headline.Path[i]];
+        return $"第 {i + 1} 首：{t.Name}（E{t.Energy}）。柱子越高＝能量越高；顏色是跟前一首接得順不順（青＝順接、紅＝撞調）。";
+    }
+
+    async Task PlayAnim()
+    {
+        if (headline is null || playing) return;
+        playing = true;
+        for (int i = 1; i <= headline.Path.Count; i++)
+        {
+            revealN = i;
+            StateHasChanged();
+            await Task.Delay(700);
+        }
+        playing = false;
+    }
+
+    protected override void OnInitialized() => LoadDemo();
+
+    void AddRow() => rows.Add(new Row());
+    void ClearRows() { rows.Clear(); AddRow(); front = null; error = null; }
+
+    void LoadDemo()
+    {
+        rows = Library.Synthetic()
+            .Select(t => new Row { Name = t.Name, Genre = t.Genre, Key = t.Key, Bpm = t.Bpm, Energy = t.Energy })
+            .ToList();
+        front = null; error = null;
+    }
+
+    async Task ImportCsv(InputFileChangeEventArgs e)
+    {
+        error = null; front = null;
+        try
+        {
+            using var reader = new StreamReader(e.File.OpenReadStream(1_000_000), Encoding.UTF8);
+            var text = await reader.ReadToEndAsync();
+            var lines = text.Replace("\r", "").Split('\n');
+            var loaded = Library.LoadCsvLines(lines, e.File.Name);
+            if (loaded.Count == 0) { error = "CSV 沒有讀到任何歌曲。"; return; }
+            rows = loaded
+                .Select(t => new Row { Name = t.Name, Genre = t.Genre, Key = t.Key, Bpm = t.Bpm, Energy = t.Energy })
+                .ToList();
+        }
+        catch (Exception ex) when (ex is FormatException or IOException)
+        {
+            error = $"讀 CSV 失敗：{ex.Message}";
+        }
+    }
+
+    int ValidRows() => rows.Count(r => !string.IsNullOrWhiteSpace(r.Name));
+
+    async Task Run()
+    {
+        error = null; front = null;
+        var used = rows.Where(r => !string.IsNullOrWhiteSpace(r.Name)).ToList();
+
+        var bad = used.FirstOrDefault(r => !Library.TryCamelot(r.Key.Trim()));
+        if (bad is not null) { error = $"「{bad.Name}」的 Key「{bad.Key}」不是 Camelot 格式（如 8A / 12B）。"; return; }
+        if (used.Any(r => r.Energy < 1 || r.Energy > 10)) { error = "能量要在 1–10 之間。"; return; }
+        if (used.Count < setLen) { error = $"曲庫只有 {used.Count} 首，放不滿 {setLen} 首的歌單。"; return; }
+        if (used.Count > 16) { error = $"曲庫 {used.Count} 首太多，組合爆炸會卡住瀏覽器（建議 ≤ 16 首）。"; return; }
+
+        pool = used.Select(r => new Track(r.Name.Trim(), r.Genre.Trim(), r.Key.Trim(), r.Bpm, r.Energy)).ToList();
+
+        running = true;
+        searching = true;
+        snaps = new();
+        searchStep = 0;
+        bH0 = bS0 = double.MaxValue; bH1 = bS1 = double.MinValue;
+        await Task.Delay(1); // 先畫出「計算中…」
+
+        // 逐層拉迭代器：每拉一層才算那一層，之間 await 讓瀏覽器重繪 → 真的即時看它排
+        try
+        {
+            foreach (var snap in Planner.SolveSteps(pool, setLen))
+            {
+                snaps.Add(snap);
+                foreach (var (h, s, _) in snap.Points) // 座標範圍隨搜尋長出來邊界邊擴
+                { bH0 = Math.Min(bH0, h); bH1 = Math.Max(bH1, h); bS0 = Math.Min(bS0, s); bS1 = Math.Max(bS1, s); }
+                if (bH1 <= bH0) bH1 = bH0 + 1;
+                if (bS1 <= bS0) bS1 = bS0 + 1;
+                searchStep = snap.Step;
+                if (snap.Front is not null) // 最後一層才帶前緣，順手備妥結果卡
+                {
+                    front = snap.Front;
+                    maxLabelSet = snap.MaxLabelSet;
+                    headline = front.OrderByDescending(x => x.Hype).ThenByDescending(x => x.Smooth).First();
+                    revealN = headline.Path.Count;
+                }
+                running = false; // 第一層一畫出來就解除「計算中」
+                StateHasChanged();
+                await Task.Delay(650);
+            }
+        }
+        finally { running = false; searching = false; }
+    }
+
+    // 轉場提示，比照 console PrintTimeline 的邏輯
+    List<(string cls, string txt)> StepNotes(int s)
+    {
+        var list = new List<(string, string)>();
+        if (s == 0) return list;
+        var prev = pool[headline!.Path[s - 1]];
+        var cur = pool[headline.Path[s]];
+        double h = Scoring.Harmonic(prev.Key, cur.Key);
+        if (h >= 0.8) list.Add(("good", "♪ 順接"));
+        else if (h < 0) list.Add(("bad", "✗ 撞調"));
+        else list.Add(("ok", "· 尚可"));
+        if (cur.Energy > prev.Energy) list.Add(("up", "▲ 加能量"));
+        else if (prev.Energy - cur.Energy >= 2) list.Add(("down", "▼ 降溫"));
+        return list;
+    }
+
+    string PathHtml(List<int> path) =>
+        string.Join(" <span style=\"opacity:.4\">→</span> ",
+            path.Select(i => $"<b>{System.Net.WebUtility.HtmlEncode(pool[i].Name)}</b>"));
+}
